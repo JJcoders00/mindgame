@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Mind Reader – A Psychological Illusion</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-base: #030508;
+            --text-main: #e2e8f0;
+            --text-muted: #64748b;
+            --accent: #00f0ff;
+            --accent-glow: rgba(0, 240, 255, 0.4);
+            --glass-bg: rgba(15, 23, 42, 0.6);
+            --glass-border: rgba(255, 255, 255, 0.08);
+            --font-main: 'Inter', sans-serif;
+            --font-mono: 'Space Mono', monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body, html {
+            width: 100%;
+            height: 100%;
+            background-color: var(--bg-base);
+            color: var(--text-main);
+            font-family: var(--font-main);
+            overflow: hidden; /* Prevent body scroll, handle inside scenes */
+            position: relative;
+        }
+
+        /* Ambient Background Canvas */
+        #bg-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            pointer-events: none;
+            opacity: 0.6;
+        }
+
+        /* Audio Toggle */
+        #audio-toggle {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 100;
+            background: transparent;
+            border: 1px solid var(--glass-border);
+            color: var(--text-muted);
+            padding: 8px 12px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            backdrop-filter: blur(5px);
+        }
+        #audio-toggle:hover {
+            color: var(--text-main);
+            border-color: var(--text-muted);
+        }
+        #audio-toggle.active {
+            color: var(--accent);
+            border-color: var(--accent);
+            box-shadow: 0 0 10px var(--accent-glow);
+        }
+
+        /* Scene Container */
+        #app-container {
+            position: relative;
+            z-index: 10;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .scene {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            max-width: 800px;
+            text-align: center;
+            opacity: 0;
+            transform: scale(0.95);
+            transition: opacity 0.8s cubic-bezier(0.4, 0, 0.2, 1), transform 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+            max-height: 90vh;
+        }
+
+        .scene.active {
+            display: flex;
+        }
+
+        .scene.visible {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        /* Typography */
+        h1, h2 {
+            font-weight: 300;
+            letter-spacing: 2px;
+            margin-bottom: 20px;
+        }
+        
+        .typing-line {
+            min-height: 1.5em;
+            margin-bottom: 10px;
+            font-size: 1.2rem;
+            color: var(--text-muted);
+            transition: color 0.5s ease;
+        }
+        .typing-line.highlight {
+            color: var(--text-main);
+            text-shadow: 0 0 15px rgba(255, 255, 255, 0.2);
+        }
+
+        .cursor {
+            display: inline-block;
+            width: 2px;
+            height: 1.2em;
+            background-color: var(--accent);
+            vertical-align: middle;
+            animation: blink 1s step-end infinite;
+            margin-left: 5px;
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0; }
+        }
+
+        /* Buttons */
+        .btn {
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            color: var(--text-main);
+            padding: 15px 40px;
+            font-family: var(--font-mono);
+            font-size: 1rem;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-top: 40px;
+            position: relative;
+            overflow: hidden;
+            transition: all 0.4s ease;
+            backdrop-filter: blur(10px);
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .btn.show {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
+            transition: left 0.5s ease;
+        }
+
+        .btn:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+            box-shadow: 0 0 20px var(--accent-glow), inset 0 0 10px var(--accent-glow);
+            transform: translateY(-2px);
+        }
+
+        .btn:hover::before {
+            left: 100%;
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        /* Specific Scene Styling */
+        .instruction-step {
+            font-size: 1.2rem;
+            margin: 15px 0;
+            opacity: 0;
+            transform: translateY(10px);
+            transition: all 0.6s ease;
+        }
+        .instruction-step.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        .math-example {
+            font-family: var(--font-mono);
+            color: var(--accent);
+            font-size: 1rem;
+            margin-top: 5px;
+            display: block;
+            opacity: 0.8;
+        }
+
+        /* Symbol Grid */
+        .grid-wrapper {
+            width: 100%;
+            max-height: 50vh;
+            overflow-y: auto;
+            margin-top: 20px;
+            border-top: 1px solid var(--glass-border);
+            border-bottom: 1px solid var(--glass-border);
+            padding: 20px 10px;
+            background: linear-gradient(180deg, rgba(3,5,8,0) 0%, rgba(15,23,42,0.3) 50%, rgba(3,5,8,0) 100%);
+            /* Custom Scrollbar */
+            scrollbar-width: thin;
+            scrollbar-color: var(--accent) var(--bg-base);
+        }
+        
+        .grid-wrapper::-webkit-scrollbar {
+            width: 6px;
+        }
+        .grid-wrapper::-webkit-scrollbar-track {
+            background: var(--bg-base);
+        }
+        .grid-wrapper::-webkit-scrollbar-thumb {
+            background-color: var(--glass-border);
+            border-radius: 10px;
+        }
+
+        .symbol-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+            gap: 15px;
+            width: 100%;
+        }
+
+        .grid-item {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            padding: 10px;
+            background: var(--glass-bg);
+            border: 1px solid transparent;
+            border-radius: 4px;
+            transition: all 0.3s ease;
+        }
+        .grid-item:hover {
+            border-color: var(--glass-border);
+            background: rgba(255,255,255,0.05);
+            transform: scale(1.05);
+        }
+
+        .grid-num {
+            font-family: var(--font-mono);
+            font-size: 1.1rem;
+            color: var(--text-muted);
+            width: 25px;
+            text-align: right;
+        }
+
+        .grid-sym {
+            font-size: 1.5rem;
+            color: var(--text-main);
+        }
+
+        /* Reveal Scene */
+        #reveal-symbol {
+            font-size: 8rem;
+            margin: 40px 0;
+            color: var(--text-main);
+            text-shadow: 0 0 50px var(--accent-glow);
+            opacity: 0;
+            transform: scale(0.5);
+            transition: all 1.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        #reveal-symbol.visible {
+            opacity: 1;
+            transform: scale(1);
+            color: var(--accent);
+        }
+
+        /* Visual Vibration */
+        @keyframes vibrate {
+            0% { transform: translate(0); }
+            20% { transform: translate(-2px, 2px); }
+            40% { transform: translate(-2px, -2px); }
+            60% { transform: translate(2px, 2px); }
+            80% { transform: translate(2px, -2px); }
+            100% { transform: translate(0); }
+        }
+        .vibrate-active {
+            animation: vibrate 0.1s linear infinite;
+        }
+
+        /* Explanation */
+        .explanation-box {
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            padding: 30px;
+            border-radius: 8px;
+            margin-top: 30px;
+            text-align: left;
+            line-height: 1.6;
+            display: none;
+            opacity: 0;
+            transform: translateY(20px);
+            transition: all 0.5s ease;
+        }
+        .explanation-box.visible {
+            display: block;
+            /* trigger reflow */
+            animation: slideUpFade 0.5s forwards;
+        }
+        
+        @keyframes slideUpFade {
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .formula {
+            font-family: var(--font-mono);
+            background: rgba(0,0,0,0.5);
+            padding: 15px;
+            border-radius: 4px;
+            border-left: 3px solid var(--accent);
+            margin: 15px 0;
+            color: #fff;
+        }
+
+        /* Responsive */
+        @media (max-width: 600px) {
+            h1 { font-size: 1.5rem; }
+            .typing-line { font-size: 1rem; }
+            .symbol-grid { grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); }
+            .btn { padding: 12px 30px; width: 100%; }
+            #reveal-symbol { font-size: 6rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="bg-canvas"></canvas>
+    
+    <button id="audio-toggle">Sound: Off</button>
+
+    <div id="app-container">
+        
+        <!-- SCENE 1: Introduction -->
+        <div id="scene-1" class="scene active visible">
+            <div id="intro-text-container">
+                <div class="typing-line" id="line1"></div>
+                <div class="typing-line" id="line2"></div>
+                <div class="typing-line" id="line3"></div>
+            </div>
+            <button class="btn" id="btn-begin">Begin the Experiment</button>
+        </div>
+
+        <!-- SCENE 2: Instructions -->
+        <div id="scene-2" class="scene">
+            <h2 style="color: var(--accent); font-family: var(--font-mono);">CALIBRATION</h2>
+            <div class="instruction-step" id="step1">
+                Think of any 2-digit number.
+                <span class="math-example">(e.g., 42)</span>
+            </div>
+            <div class="instruction-step" id="step2">
+                Add both digits together.
+                <span class="math-example">(4 + 2 = 6)</span>
+            </div>
+            <div class="instruction-step" id="step3">
+                Subtract that result from your original number.
+                <span class="math-example">(42 - 6 = 36)</span>
+            </div>
+            <div class="instruction-step" id="step4" style="margin-top: 30px; font-weight: 600; color: #fff;">
+                Memorize your final result.
+            </div>
+            <button class="btn" id="btn-ready">I'm Ready</button>
+        </div>
+
+        <!-- SCENE 3: The Chart -->
+        <div id="scene-3" class="scene">
+            <h2>DATA MATRIX</h2>
+            <p style="color: var(--text-muted); font-size: 0.9rem; max-width: 80%;">
+                Find your final number in the matrix below.<br>
+                Lock the symbol next to it into your mind.
+            </p>
+            
+            <div class="grid-wrapper">
+                <div class="symbol-grid" id="symbol-grid-container">
+                    <!-- Grid generated via JS -->
+                </div>
+            </div>
+
+            <button class="btn show" id="btn-reveal" style="margin-top: 20px;">Read My Mind</button>
+        </div>
+
+        <!-- SCENE 4: The Reveal -->
+        <div id="scene-4" class="scene">
+            <div class="typing-line" id="reveal-text-1"></div>
+            <div id="reveal-symbol">?</div>
+            <div class="typing-line" id="reveal-text-2"></div>
+            
+            <div style="display: flex; gap: 15px; margin-top: 30px; flex-wrap: wrap; justify-content: center;">
+                <button class="btn" id="btn-explain" style="margin-top: 0;">How does this work?</button>
+                <button class="btn" id="btn-restart" style="margin-top: 0;">Try Again</button>
+            </div>
+
+            <div class="explanation-box" id="explanation">
+                <h3 style="color: var(--accent); margin-bottom: 15px;">The Psychological Illusion</h3>
+                <p>Your mind isn't predictable, but math is. Any two-digit number can be written algebraically as <strong>10x + y</strong> (where x is the tens digit and y is the ones digit).</p>
+                <div class="formula">
+                    Original Number: 10x + y<br>
+                    Sum of Digits: x + y<br>
+                    Equation: (10x + y) - (x + y) = <strong>9x</strong>
+                </div>
+                <p>No matter what two-digit number you choose, subtracting the sum of its digits will <em>always</em> result in a multiple of 9 (9, 18, 27, 36, 45, etc.).</p>
+                <p style="margin-top: 10px;">If you noticed, every multiple of 9 in the matrix shared the exact same symbol. The rest were randomly generated to distract you.</p>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        /** * The Mind Reader Core Logic 
+         */
+
+        // State & Configuration
+        const config = {
+            typeSpeed: 40,
+            sceneTransitionDuration: 800,
+            symbolsPool: ['☯', '✦', '✧', '☾', '✪', '✺', '⍟', '✵', '❂', '❃', '✣', '✤', '✥', '✩', '✫', '✬', '✭', '✮', '✯', '✰', '✱', '✲', '✳', '✴', '✶', '✷', '✸', '✹', '✻', '✼', '✽', '✾', '✿', '❀', '❁', '❄', '❅', '❆', '❇', '❈', '❉', '❊', '❋', '☫', '☬', '☥', '☧', '☨', '☩', '☫', '☬', '☭', '☮', '☯', 'Ѽ', 'Ӝ', '℘', 'ℑ', 'ℜ', 'ℵ'],
+            audioEnabled: false
+        };
+
+        let currentTargetSymbol = '';
+        let audioCtx = null;
+
+        // Utilities
+        const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+        const getRandomSymbol = (exclude = '') => {
+            let sym;
+            do {
+                sym = config.symbolsPool[Math.floor(Math.random() * config.symbolsPool.length)];
+            } while (sym === exclude && config.symbolsPool.length > 1);
+            return sym;
+        };
+
+        // Audio System (Subtle Synth Drone)
+        function initAudio() {
+            if (!window.AudioContext && !window.webkitAudioContext) return;
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+
+        function playDrone() {
+            if (!config.audioEnabled || !audioCtx) return;
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            
+            const osc = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(55, audioCtx.currentTime); // Deep low A
+            osc.frequency.exponentialRampToValueAtTime(54, audioCtx.currentTime + 2);
+            
+            gainNode.gain.setValueAtTime(0, audioCtx.currentTime);
+            gainNode.gain.linearRampToValueAtTime(0.15, audioCtx.currentTime + 1);
+            gainNode.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 5);
+            
+            osc.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            
+            osc.start();
+            osc.stop(audioCtx.currentTime + 5);
+        }
+
+        function playRevealSound() {
+            if (!config.audioEnabled || !audioCtx) return;
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(220, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(40, audioCtx.currentTime + 1.5);
+            
+            gain.gain.setValueAtTime(0, audioCtx.currentTime);
+            gain.gain.linearRampToValueAtTime(0.3, audioCtx.currentTime + 0.1);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 1.5);
+            
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            
+            osc.start();
+            osc.stop(audioCtx.currentTime + 1.5);
+        }
+
+        document.getElementById('audio-toggle').addEventListener('click', (e) => {
+            config.audioEnabled = !config.audioEnabled;
+            if (config.audioEnabled) {
+                if (!audioCtx) initAudio();
+                e.target.textContent = "Sound: On";
+                e.target.classList.add('active');
+                playDrone();
+            } else {
+                e.target.textContent = "Sound: Off";
+                e.target.classList.remove('active');
+            }
+        });
+
+        // Typing Effect Engine
+        async function typeText(elementId, text, speed = config.typeSpeed, addCursor = true) {
+            const el = document.getElementById(elementId);
+            el.innerHTML = '';
+            el.classList.add('highlight');
+            
+            let cursorStr = addCursor ? '<span class="cursor"></span>' : '';
+            
+            for (let i = 0; i < text.length; i++) {
+                el.innerHTML = text.substring(0, i + 1) + cursorStr;
+                await sleep(speed + (Math.random() * 30)); // slight organic randomness
+            }
+            
+            el.classList.remove('highlight');
+            if (addCursor) {
+                // remove cursor after a delay
+                setTimeout(() => {
+                    el.innerHTML = text;
+                }, 1000);
+            }
+        }
+
+        // Scene Manager
+        async function switchScene(fromId, toId) {
+            const fromEl = document.getElementById(fromId);
+            const toEl = document.getElementById(toId);
+            
+            fromEl.classList.remove('visible');
+            await sleep(config.sceneTransitionDuration);
+            fromEl.classList.remove('active');
+            
+            toEl.classList.add('active');
+            // Force reflow
+            void toEl.offsetWidth; 
+            toEl.classList.add('visible');
+        }
+
+        // Logic: Generate Grid
+        function generateGrid() {
+            const gridContainer = document.getElementById('symbol-grid-container');
+            gridContainer.innerHTML = '';
+            
+            // Pick a master symbol for multiples of 9
+            currentTargetSymbol = getRandomSymbol();
+            
+            // To make it look entirely random but ensure the trick works, 
+            // 9, 18, 27, 36, 45, 54, 63, 72, 81 (and 90, 99 for completeness) get the target symbol.
+            
+            for (let i = 99; i >= 0; i--) {
+                const item = document.createElement('div');
+                item.className = 'grid-item';
+                
+                const numSpan = document.createElement('span');
+                numSpan.className = 'grid-num';
+                numSpan.textContent = i;
+                
+                const symSpan = document.createElement('span');
+                symSpan.className = 'grid-sym';
+                
+                if (i % 9 === 0) {
+                    symSpan.textContent = currentTargetSymbol;
+                } else {
+                    symSpan.textContent = getRandomSymbol(currentTargetSymbol); // exclude target to avoid accidental matches
+                }
+                
+                item.appendChild(numSpan);
+                item.appendChild(symSpan);
+                gridContainer.appendChild(item);
+            }
+        }
+
+        /**
+         * Sequences
+         */
+
+        async function runScene1() {
+            await sleep(500);
+            await typeText('line1', "This is not a normal game.");
+            await sleep(600);
+            await typeText('line2', "This is an experiment.");
+            await sleep(600);
+            await typeText('line3', "I will try to read your mind.", 50, false);
+            await sleep(400);
+            document.getElementById('btn-begin').classList.add('show');
+        }
+
+        async function runScene2() {
+            await switchScene('scene-1', 'scene-2');
+            playDrone();
+            
+            const steps = [
+                { id: 'step1', delay: 1000 },
+                { id: 'step2', delay: 2000 },
+                { id: 'step3', delay: 2500 },
+                { id: 'step4', delay: 2000 }
+            ];
+
+            for (let step of steps) {
+                await sleep(step.delay);
+                document.getElementById(step.id).classList.add('visible');
+            }
+            
+            await sleep(1000);
+            document.getElementById('btn-ready').classList.add('show');
+        }
+
+        async function runScene3() {
+            generateGrid();
+            await switchScene('scene-2', 'scene-3');
+            playDrone();
+        }
+
+        async function runScene4() {
+            await switchScene('scene-3', 'scene-4');
+            
+            const body = document.body;
+            body.classList.add('vibrate-active');
+            playDrone();
+            
+            await typeText('reveal-text-1', "Connecting...", 60);
+            await sleep(500);
+            
+            await typeText('reveal-text-1', "Scanning psychological patterns...", 40);
+            await sleep(1000);
+            
+            body.classList.remove('vibrate-active');
+            
+            // THE REVEAL
+            playRevealSound();
+            const revealSym = document.getElementById('reveal-symbol');
+            revealSym.textContent = currentTargetSymbol;
+            revealSym.classList.add('visible');
+            
+            // Screen flash effect
+            const originalBg = document.body.style.backgroundColor;
+            document.body.style.backgroundColor = "rgba(0, 240, 255, 0.1)";
+            setTimeout(() => {
+                document.body.style.backgroundColor = originalBg;
+            }, 300);
+
+            await sleep(1500);
+            await typeText('reveal-text-2', "Your mind is predictable.", 50, false);
+            
+            await sleep(1000);
+            document.getElementById('btn-explain').classList.add('show');
+            document.getElementById('btn-restart').classList.add('show');
+        }
+
+        /**
+         * Event Listeners
+         */
+        document.getElementById('btn-begin').addEventListener('click', runScene2);
+        document.getElementById('btn-ready').addEventListener('click', runScene3);
+        document.getElementById('btn-reveal').addEventListener('click', runScene4);
+        
+        document.getElementById('btn-explain').addEventListener('click', () => {
+            const exp = document.getElementById('explanation');
+            exp.classList.add('visible');
+            document.getElementById('btn-explain').style.display = 'none'; // hide button after click
+        });
+
+        document.getElementById('btn-restart').addEventListener('click', async () => {
+            // Reset state
+            document.getElementById('reveal-symbol').classList.remove('visible');
+            document.getElementById('reveal-symbol').textContent = '?';
+            document.getElementById('reveal-text-1').innerHTML = '';
+            document.getElementById('reveal-text-2').innerHTML = '';
+            document.getElementById('explanation').classList.remove('visible');
+            document.getElementById('btn-explain').style.display = 'block';
+            
+            document.querySelectorAll('.btn').forEach(b => b.classList.remove('show'));
+            document.querySelectorAll('.instruction-step').forEach(s => s.classList.remove('visible'));
+            
+            await switchScene('scene-4', 'scene-1');
+            runScene1();
+        });
+
+        /**
+         * Ambient Background Canvas (Particles)
+         */
+        const canvas = document.getElementById('bg-canvas');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+        let w, h;
+
+        function resizeCanvas() {
+            w = canvas.width = window.innerWidth;
+            h = canvas.height = window.innerHeight;
+        }
+
+        class Particle {
+            constructor() {
+                this.x = Math.random() * w;
+                this.y = Math.random() * h;
+                this.vx = (Math.random() - 0.5) * 0.3;
+                this.vy = (Math.random() - 0.5) * 0.3;
+                this.radius = Math.random() * 1.5 + 0.5;
+                this.alpha = Math.random() * 0.5 + 0.1;
+            }
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                
+                // Wrap around edges
+                if (this.x < 0) this.x = w;
+                if (this.x > w) this.x = 0;
+                if (this.y < 0) this.y = h;
+                if (this.y > h) this.y = 0;
+            }
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(0, 240, 255, ${this.alpha})`;
+                ctx.fill();
+            }
+        }
+
+        function initCanvas() {
+            resizeCanvas();
+            window.addEventListener('resize', resizeCanvas);
+            
+            const numParticles = Math.min(window.innerWidth / 10, 100);
+            for(let i=0; i<numParticles; i++) {
+                particles.push(new Particle());
+            }
+            animateCanvas();
+        }
+
+        function animateCanvas() {
+            ctx.clearRect(0, 0, w, h);
+            
+            // Draw lines between close particles
+            for(let i=0; i<particles.length; i++) {
+                particles[i].update();
+                particles[i].draw();
+                
+                for(let j=i+1; j<particles.length; j++) {
+                    const dx = particles[i].x - particles[j].x;
+                    const dy = particles[i].y - particles[j].y;
+                    const dist = Math.sqrt(dx*dx + dy*dy);
+                    
+                    if(dist < 100) {
+                        ctx.beginPath();
+                        ctx.strokeStyle = `rgba(0, 240, 255, ${0.1 * (1 - dist/100)})`;
+                        ctx.lineWidth = 0.5;
+                        ctx.moveTo(particles[i].x, particles[i].y);
+                        ctx.lineTo(particles[j].x, particles[j].y);
+                        ctx.stroke();
+                    }
+                }
+            }
+            requestAnimationFrame(animateCanvas);
+        }
+
+        // Initialize App
+        window.onload = () => {
+            initCanvas();
+            runScene1();
+        };
+
+    </script>
+</body>
+</html>
